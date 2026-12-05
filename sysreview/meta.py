@@ -28,20 +28,25 @@ import csv
 import math
 
 from .forest import forest_svg
+from .funnel import funnel_svg
 from .stats import (
     LINEAR_MEASURES,
     RATIO_MEASURES,
     Z_95,
     back_transform,
     chi2_sf as _chi2_sf,
+    egger,
+    knapp_hartung,
     pool_studies,
     t95 as _t95,
+    t_two_sided_p,
 )
 
 __all__ = [
     "LINEAR_MEASURES",
     "RATIO_MEASURES",
     "Z_95",
+    "funnel_svg",
     "forest_svg",
     "pool",
     "prepare",
@@ -170,6 +175,10 @@ def pool(rows, measure="MD", label=""):
         if key != "k":
             result[key] = value
     result["k"] = pooled["k"]
+    if not result.get("error"):
+        tau2 = result["heterogeneity"]["tau_squared"]
+        result["knapp_hartung"] = knapp_hartung(studies, measure, tau2)
+        result["egger"] = egger(studies)
     return result
 
 
@@ -198,6 +207,10 @@ def summary_text(result):
         block = result[key]
         lines.append("%-16s %8.4g   95%% CI %.4g to %.4g" % (
             name, block["estimate"], block["ci_low"], block["ci_high"]))
+    if result.get("knapp_hartung"):
+        kh = result["knapp_hartung"]
+        lines.append("%-16s %8.4g   95%% CI %.4g to %.4g   (t, df %d)" % (
+            "Knapp-Hartung", kh["estimate"], kh["ci_low"], kh["ci_high"], kh["df"]))
     if result.get("prediction"):
         pred = result["prediction"]
         lines.append("%-16s %8.4g   95%% PI %.4g to %.4g" % (
@@ -205,6 +218,16 @@ def summary_text(result):
     lines.append("")
     lines.append("Heterogeneity: Q = %.3f (df %d, p = %.4f), I-squared = %.1f%%, tau = %.4g"
                  % (het["q"], het["df"], het["q_p_value"], het["i_squared"], het["tau"]))
+    eg = result.get("egger") or {}
+    if eg.get("error"):
+        lines.append("Small-study effects: %s" % eg["error"])
+    elif eg:
+        lines.append("Egger's test: intercept %.3g (SE %.3g), slope %.3g (SE %.3g), t = %.3g on %d df, p = %.3f"
+                     % (eg["intercept"], eg["intercept_se"], eg["slope"], eg["slope_se"],
+                        eg["t"], eg["df"], eg["p_value"]))
+        if eg.get("low_power"):
+            lines.append("  ! only %d studies: below ten this test has little power, so a p value above 0.05 "
+                         "does not show that there is no small-study effect" % eg["k"])
     for flag in result.get("flags", []):
         lines.append("  ! %s" % flag)
     for problem in result.get("excluded", []):
