@@ -161,3 +161,139 @@ def pool_studies(studies, measure):
         flags.append("the studies disagree more than chance would explain (Q p = %.3f)" % q_p)
     result["flags"] = flags
     return result
+
+
+def _betacf(a, b, x):
+    """Continued fraction for the incomplete beta function (Lentz's method)."""
+    tiny = 1e-300
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < tiny:
+        d = tiny
+    d = 1.0 / d
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1.0 + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 1e-15:
+            break
+    return h
+
+
+def beta_inc(a, b, x):
+    """Regularised incomplete beta I_x(a, b)."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    log_front = (math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+                 + a * math.log(x) + b * math.log(1.0 - x))
+    front = math.exp(log_front)
+    if x < (a + 1.0) / (a + b + 2.0):
+        return front * _betacf(a, b, x) / a
+    return 1.0 - front * _betacf(b, a, 1.0 - x) / b
+
+
+def t_two_sided_p(t, df):
+    """Two-sided p value for a t statistic with df degrees of freedom."""
+    if df <= 0:
+        return 1.0
+    t = abs(float(t))
+    if t == 0:
+        return 1.0
+    return beta_inc(df / 2.0, 0.5, df / (df + t * t))
+
+
+def knapp_hartung(studies, measure, tau2):
+    """Knapp-Hartung adjusted random-effects interval.
+
+    Same point estimate as DerSimonian-Laird, but the variance comes from the
+    spread of the study effects rather than from the model weights, and the
+    interval uses a t quantile with k - 1 degrees of freedom. With few studies
+    the interval is much wider, which is the point of the adjustment.
+    """
+    k = len(studies)
+    if k < 2:
+        return None
+    ws = [1.0 / (s["var"] + tau2) for s in studies]
+    sum_ws = sum(ws)
+    y = sum(w * s["y"] for w, s in zip(ws, studies)) / sum_ws
+    if k > 2:
+        spread = sum(w * (s["y"] - y) ** 2 for w, s in zip(ws, studies)) / ((k - 1) * sum_ws)
+    else:
+        spread = 1.0 / sum_ws
+    se = math.sqrt(spread)
+    t = t95(k - 1)
+    return {
+        "estimate": back_transform(y, measure),
+        "ci_low": back_transform(y - t * se, measure),
+        "ci_high": back_transform(y + t * se, measure),
+        "se": se,
+        "df": k - 1,
+        "t": t,
+        "note": "Knapp-Hartung adjusted interval; same point estimate as DerSimonian-Laird",
+    }
+
+
+def egger(studies):
+    """Egger's test for small-study effects.
+
+    An unweighted regression of the standardised effect (effect / SE) on
+    precision (1 / SE), as Egger described it. The intercept is the reported
+    bias; a slope far from zero is the signal. It cannot tell you that a
+    funnel plot is asymmetric for a real reason, and below ten studies it has
+    very little power, so a non-significant result proves nothing.
+    """
+    k = len(studies)
+    if k < 3:
+        return {"error": "Egger's test needs at least three studies", "k": k}
+    p = [1.0 / s["se"] for s in studies]
+    z = [s["y"] / s["se"] for s in studies]
+    n = float(k)
+    mean_p = sum(p) / n
+    mean_z = sum(z) / n
+    sxx = sum((pi - mean_p) ** 2 for pi in p)
+    if sxx == 0:
+        return {"error": "all studies have the same precision, so the test cannot be run", "k": k}
+    slope = sum((pi - mean_p) * (zi - mean_z) for pi, zi in zip(p, z)) / sxx
+    intercept = mean_z - slope * mean_p
+    residuals = [zi - (intercept + slope * pi) for pi, zi in zip(p, z)]
+    df = k - 2
+    sigma2 = sum(r * r for r in residuals) / df
+    se_slope = math.sqrt(sigma2 / sxx) if sxx > 0 else float("inf")
+    se_intercept = math.sqrt(sigma2 * (1.0 / n + mean_p ** 2 / sxx))
+    t = slope / se_slope if se_slope else 0.0
+    return {
+        "k": k,
+        "intercept": intercept,
+        "intercept_se": se_intercept,
+        "slope": slope,
+        "slope_se": se_slope,
+        "t": t,
+        "df": df,
+        "p_value": t_two_sided_p(t, df),
+        "low_power": k < 10,
+        "note": ("below ten studies this test has little power, so a p value above 0.05 does not "
+                 "show that there is no small-study effect"),
+    }
