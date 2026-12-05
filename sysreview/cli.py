@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from . import audit, dedupe, extraction, prisma, records, rob, search
+from . import audit, dedupe, extraction, meta, prisma, records, rob, search
 
 
 def _read_json(path):
@@ -123,6 +123,27 @@ def cmd_rob(args):
     return 0
 
 
+def cmd_pool(args):
+    rows = meta.read_effects(args.effects)
+    result = meta.pool(rows, measure=args.measure, label=args.label)
+    print(meta.summary_text(result))
+    if args.out:
+        _write_json(args.out, result)
+        print("wrote %s" % args.out, file=sys.stderr)
+    if args.forest and not result.get("error"):
+        with open(args.forest, "w", encoding="utf-8") as handle:
+            handle.write(meta.forest_svg(result))
+        print("wrote %s" % args.forest, file=sys.stderr)
+    _log(args.audit, args.actor, "effects_pooled", args.effects,
+         {"measure": args.measure,
+          "studies": result.get("k", len(result.get("studies", []))),
+          "excluded": result.get("excluded", []),
+          "estimate": (result.get("random") or {}).get("estimate"),
+          "i_squared": (result.get("heterogeneity") or {}).get("i_squared"),
+          "error": result.get("error")})
+    return 1 if result.get("error") else 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="sysreview", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -176,6 +197,16 @@ def build_parser():
     p.add_argument("--check", help="validate a filled worksheet instead of creating one")
     common(p)
     p.set_defaults(func=cmd_rob)
+    p = sub.add_parser("pool", help="pool study effects with a random-effects model")
+    p.add_argument("--effects", required=True, help="CSV with study,effect and either se or ci_low and ci_high")
+    p.add_argument("--measure", default="MD",
+                   choices=sorted(meta.RATIO_MEASURES + meta.LINEAR_MEASURES),
+                   help="effect measure; ratio measures are pooled on the log scale")
+    p.add_argument("--label", default="", help="title for the forest plot")
+    p.add_argument("--out", help="write the full result as JSON here")
+    p.add_argument("--forest", help="write an SVG forest plot here")
+    common(p)
+    p.set_defaults(func=cmd_pool)
     return parser
 
 
