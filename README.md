@@ -14,7 +14,7 @@ trail survives to submission.
 
 ## Status
 
-Phase one. What works today:
+What works today:
 
 | Part | State |
 | --- | --- |
@@ -24,11 +24,12 @@ Phase one. What works today:
 | PRISMA 2020 flow counts, with the arithmetic checked | working |
 | Fixed data-extraction template, with a validator | working |
 | Risk-of-bias worksheets (RoB 2, ROBINS-I), with a completeness check | working |
+| Random-effects pooling (DerSimonian-Laird) with I-squared, tau and a prediction interval | working |
+| Forest plots as SVG, no dependencies | working |
 | Append-only audit log (UTC timestamp, actor, action, subject) | working |
 
-Phase one is usable now. Phase two (random-effects pooling, I-squared, forest
-plots) and phase three (a journal-requirements database and a manuscript
-scaffold) come next.
+Phases one and two are usable now. Phase three (a journal-requirements database
+and a manuscript scaffold) comes next.
 
 ## Quick start from the command line
 
@@ -53,6 +54,20 @@ python3 -m sysreview extract --out extraction.csv --instructions
 python3 -m sysreview rob --tool rob2 --study Smith2023 --assessor "RR" --out rob2-smith2023.json
 python3 -m sysreview rob --check rob2-smith2023.json
 python3 -m sysreview check-extraction --rows extraction.csv
+
+# 6. pool the effects and draw the forest plot
+python3 -m sysreview pool --effects effects.csv --measure OR --label "Treatment vs control" \
+    --out pooled.json --forest forest.svg --audit review/audit.jsonl --actor "RR"
+```
+
+`effects.csv` is one row per study, with the effect and either a standard error
+or the confidence interval it came with:
+
+```csv
+study,effect,ci_low,ci_high
+Smith2023,0.8,0.5,1.2
+Jones2021,0.6,0.4,0.9
+Ali2022,1.1,0.8,1.5
 ```
 
 `pico.json` is a small file of lists:
