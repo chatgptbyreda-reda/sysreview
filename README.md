@@ -25,7 +25,9 @@ What works today:
 | Fixed data-extraction template, with a validator | working |
 | Risk-of-bias worksheets (RoB 2, ROBINS-I), with a completeness check | working |
 | Random-effects pooling (DerSimonian-Laird) with I-squared, tau and a prediction interval | working |
-| Forest plots as SVG, no dependencies | working |
+| Knapp-Hartung adjusted interval beside the model-based one | working |
+| Forest plots and funnel plots as SVG, no dependencies | working |
+| Egger's test for small-study effects, with the low-power warning below ten studies | working |
 | Append-only audit log (UTC timestamp, actor, action, subject) | working |
 
 Phases one and two are usable now. Phase three (a journal-requirements database
@@ -57,7 +59,8 @@ python3 -m sysreview check-extraction --rows extraction.csv
 
 # 6. pool the effects and draw the forest plot
 python3 -m sysreview pool --effects effects.csv --measure OR --label "Treatment vs control" \
-    --out pooled.json --forest forest.svg --audit review/audit.jsonl --actor "RR"
+    --out pooled.json --forest forest.svg --funnel funnel.svg \
+    --audit review/audit.jsonl --actor "RR"
 ```
 
 `effects.csv` is one row per study, with the effect and either a standard error
