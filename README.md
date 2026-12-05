@@ -14,7 +14,7 @@ trail survives to submission.
 
 ## Status
 
-Phase one, in progress. What works today:
+Phase one. What works today:
 
 | Part | State |
 | --- | --- |
