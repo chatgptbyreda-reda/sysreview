@@ -19,18 +19,54 @@ Phase one, in progress. What works today:
 | Part | State |
 | --- | --- |
 | Reproducible search strings for PubMed, Scopus and Web of Science | working |
+| RIS and CSV import from database exports | working |
 | Deduplication across databases (DOI, then PMID, then title and year) | working |
 | PRISMA 2020 flow counts, with the arithmetic checked | working |
+| Fixed data-extraction template, with a validator | working |
+| Risk-of-bias worksheets (RoB 2, ROBINS-I), with a completeness check | working |
 | Append-only audit log (UTC timestamp, actor, action, subject) | working |
-| RIS/CSV import | next |
-| Data-extraction template | next |
-| Risk-of-bias worksheets (RoB 2, ROBINS-I) | next |
 
-Phase two (random-effects pooling, I-squared, forest plots) and phase three (a
-journal-requirements database and a manuscript scaffold) come after phase one is
-usable.
+Phase one is usable now. Phase two (random-effects pooling, I-squared, forest
+plots) and phase three (a journal-requirements database and a manuscript
+scaffold) come next.
 
-## Quick start
+## Quick start from the command line
+
+```bash
+# 1. the search strings, and the appendix text to paste into the manuscript
+python3 -m sysreview search --pico pico.json --from-year 2015 --to-year 2026 \
+    --out searches.json --audit review/audit.jsonl --actor "RR"
+
+# 2. import what each database exported (RIS or CSV), keeping the source labels
+python3 -m sysreview import --source pubmed:pubmed.ris --source scopus:scopus.csv \
+    --source wos:wos.ris --out records.json --audit review/audit.jsonl --actor "RR"
+
+# 3. deduplicate; the duplicates file says which key matched each drop
+python3 -m sysreview dedupe --records records.json --out unique.json \
+    --audit review/audit.jsonl --actor "RR"
+
+# 4. the PRISMA flow; it refuses to print numbers that do not reconcile
+python3 -m sysreview prisma --flow flow.json --audit review/audit.jsonl --actor "RR"
+
+# 5. the extraction table and the risk-of-bias worksheets
+python3 -m sysreview extract --out extraction.csv --instructions
+python3 -m sysreview rob --tool rob2 --study Smith2023 --assessor "RR" --out rob2-smith2023.json
+python3 -m sysreview rob --check rob2-smith2023.json
+python3 -m sysreview check-extraction --rows extraction.csv
+```
+
+`pico.json` is a small file of lists:
+
+```json
+{
+  "population": ["vitiligo", "leukoderma"],
+  "intervention": ["ruxolitinib", "Janus kinase inhibitor"],
+  "comparison": ["placebo"],
+  "outcome": ["repigmentation"]
+}
+```
+
+## Quick start from Python
 
 ```python
 from sysreview import search, dedupe, prisma, audit
