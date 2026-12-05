@@ -134,12 +134,19 @@ def cmd_pool(args):
         with open(args.forest, "w", encoding="utf-8") as handle:
             handle.write(meta.forest_svg(result))
         print("wrote %s" % args.forest, file=sys.stderr)
+    if args.funnel and not result.get("error"):
+        with open(args.funnel, "w", encoding="utf-8") as handle:
+            handle.write(meta.funnel_svg(result))
+        print("wrote %s" % args.funnel, file=sys.stderr)
     _log(args.audit, args.actor, "effects_pooled", args.effects,
          {"measure": args.measure,
           "studies": result.get("k", len(result.get("studies", []))),
           "excluded": result.get("excluded", []),
           "estimate": (result.get("random") or {}).get("estimate"),
           "i_squared": (result.get("heterogeneity") or {}).get("i_squared"),
+          "knapp_hartung_ci": [(result.get("knapp_hartung") or {}).get("ci_low"),
+                               (result.get("knapp_hartung") or {}).get("ci_high")],
+          "egger_p": (result.get("egger") or {}).get("p_value"),
           "error": result.get("error")})
     return 1 if result.get("error") else 0
 
@@ -205,6 +212,7 @@ def build_parser():
     p.add_argument("--label", default="", help="title for the forest plot")
     p.add_argument("--out", help="write the full result as JSON here")
     p.add_argument("--forest", help="write an SVG forest plot here")
+    p.add_argument("--funnel", help="write an SVG funnel plot here")
     common(p)
     p.set_defaults(func=cmd_pool)
     return parser
