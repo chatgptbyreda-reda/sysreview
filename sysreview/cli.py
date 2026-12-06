@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from . import audit, dedupe, extraction, meta, prisma, records, rob, search
+from . import audit, dedupe, extraction, manuscript, meta, prisma, records, rob, search
 
 
 def _read_json(path):
@@ -151,6 +151,28 @@ def cmd_pool(args):
     return 1 if result.get("error") else 0
 
 
+def cmd_manuscript(args):
+    searches = _read_json(args.searches) if args.searches else None
+    prisma = _read_json(args.prisma) if args.prisma else None
+    pooled = _read_json(args.pooled) if args.pooled else None
+    columns = extraction.header() if args.extraction else None
+    tools = sorted(rob.TOOLS) if args.rob else None
+    text = manuscript.scaffold(searches=searches, prisma=prisma, pooled=pooled,
+                               extraction_columns=columns, rob_tools=tools,
+                               label=args.label, author=args.author)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        print("wrote %s" % args.out, file=sys.stderr)
+    else:
+        print(text)
+    open_items = manuscript.count_todos(text)
+    print("%d decisions left for the author" % open_items, file=sys.stderr)
+    _log(args.audit, args.actor, "manuscript_scaffolded", args.out or "stdout",
+         {"open_decisions": open_items, "from": [p for p in (args.searches, args.prisma, args.pooled) if p]})
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="sysreview", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -215,6 +237,17 @@ def build_parser():
     p.add_argument("--funnel", help="write an SVG funnel plot here")
     common(p)
     p.set_defaults(func=cmd_pool)
+    p = sub.add_parser("manuscript", help="write a manuscript scaffold with placeholders")
+    p.add_argument("--searches", help="searches.json from the search command")
+    p.add_argument("--prisma", help="PRISMA counts as JSON")
+    p.add_argument("--pooled", help="pooled.json from the pool command")
+    p.add_argument("--extraction", action="store_true", help="use the standard extraction fields")
+    p.add_argument("--rob", action="store_true", help="name the risk-of-bias tools available")
+    p.add_argument("--label", default="", help="working title")
+    p.add_argument("--author", default="")
+    p.add_argument("--out", help="write the Markdown here instead of stdout")
+    common(p)
+    p.set_defaults(func=cmd_manuscript)
     return parser
 
 
