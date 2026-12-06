@@ -29,9 +29,10 @@ What works today:
 | Forest plots and funnel plots as SVG, no dependencies | working |
 | Egger's test for small-study effects, with the low-power warning below ten studies | working |
 | Append-only audit log (UTC timestamp, actor, action, subject) | working |
+| Manuscript scaffold: your numbers, with every open decision marked | working |
 
-Phases one and two are usable now. Phase three (a journal-requirements database
-and a manuscript scaffold) comes next.
+Phases one, two and the manuscript scaffold work now. The journal-requirements
+database is the next piece.
 
 ## Quick start from the command line
 
@@ -62,6 +63,11 @@ python3 -m sysreview pool --effects effects.csv --measure OR --label "Treatment 
     --out pooled.json --forest forest.svg --funnel funnel.svg \
     --audit review/audit.jsonl --actor "RR"
 ```
+
+# 7. the manuscript scaffold: the numbers you already produced, and nothing else
+python3 -m sysreview manuscript --searches searches.json --prisma flow.json \
+    --pooled pooled.json --extraction --rob --label "Working title" \
+    --out manuscript.md --audit review/audit.jsonl --actor "RR"
 
 `effects.csv` is one row per study, with the effect and either a standard error
 or the confidence interval it came with:
@@ -125,6 +131,9 @@ log.record("author", "decision_exclude", "rec-0042", {"reason": "not a clinical 
 - **PRISMA**: refuses to print a flow whose numbers do not add up, and lists the
   arithmetic that failed.
 - **Audit**: appends only. Nothing rewrites or deletes an earlier entry.
+- **Manuscript**: fills in only what the review files already contain. Every
+  sentence that needs a person is a `[TODO: ...]` marker, and the command prints
+  how many are open. It writes no finding, no interpretation and no conclusion.
 
 ## Install and test
 
