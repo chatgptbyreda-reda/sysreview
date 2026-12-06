@@ -32,7 +32,8 @@ What works today:
 | Manuscript scaffold: your numbers, with every open decision marked | working |
 
 Phases one, two and the manuscript scaffold work now. The journal-requirements
-database is the next piece.
+database lives in a separate repository,
+[journal-reqs](https://github.com/chatgptbyreda-reda/journal-reqs).
 
 ## Quick start from the command line
 
