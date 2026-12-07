@@ -18,6 +18,34 @@ def _xml(text):
     return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+LABEL_WIDTH = 6.0
+
+
+def _place_label(placed, x, y, text, bottom):
+    """Keep two study labels off each other.
+
+    A label sits to the right of its point. When it would land on one already
+    placed, it drops a line; when there is no room left below the plot it goes
+    above the point instead. Returns the (x, y) to draw the label at.
+    """
+    width = LABEL_WIDTH * len(text)
+
+    def collides(candidate_y):
+        for other_x, other_y, other_width in placed:
+            if (abs(candidate_y - other_y) < 11
+                    and x < other_x + other_width and other_x < x + width):
+                return True
+        return False
+
+    for step in range(8):
+        for candidate_y in (y + 11 * step, y - 11 * (step + 1)):
+            if candidate_y > bottom - 2:
+                continue
+            if not collides(candidate_y):
+                return x, candidate_y
+    return x, y
+
+
 def funnel_svg(result, width=760, height=540):
     """An SVG funnel plot of the studies in a pool() result."""
     studies = result.get("studies", [])
@@ -108,12 +136,16 @@ def funnel_svg(result, width=760, height=540):
     lines.append('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#a33" stroke-width="1.2"/>'
                  % (x_of(pooled), top, x_of(pooled), bottom))
 
+    placed = []
     for study in studies:
         x = x_of(study["effect"])
         y = y_of(1.0 / study["se"])
         lines.append('<circle cx="%.1f" cy="%.1f" r="4.5" fill="#1f4e79"/>' % (x, y))
+        name = study["study"][:28]
+        label_x, label_y = _place_label(placed, x + 8, y + 4, name, bottom)
+        placed.append((label_x, label_y, LABEL_WIDTH * len(name)))
         lines.append('<text x="%.1f" y="%.1f" fill="#333" font-size="11">%s</text>'
-                     % (x + 8, y + 4, _xml(study["study"][:28])))
+                     % (label_x, label_y, _xml(name)))
 
     lines.append('<text x="%.1f" y="%d" text-anchor="middle" fill="#a33">pooled %.3g</text>'
                  % (x_of(pooled), top - 8, pooled))
