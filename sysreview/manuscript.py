@@ -229,7 +229,8 @@ def scaffold(searches=None, prisma=None, pooled=None, extraction_columns=None,
 
     lines.append("## Declarations")
     lines.append("")
-    lines.append(_marker("funding, conflicts of interest, data availability, registration number"))
+    lines.append(_marker("funding, conflicts of interest, data availability, registration "
+                            "number, and how any AI tools were used"))
     lines.append("")
     lines.append("## References")
     lines.append("")
