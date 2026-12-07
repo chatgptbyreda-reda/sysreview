@@ -12,6 +12,15 @@ study should be excluded, and never writes a conclusion. Those are the author's
 decisions, and every one of them is recorded with a timestamp and a name so the
 trail survives to submission.
 
+## Disclosure
+
+Most journals now ask how AI tools were used, and the answer has to be true.
+This tool does bookkeeping: it builds search strings, deduplicates, counts,
+prints arithmetic and writes a scaffold with the holes marked. It does not
+write the review, choose what to include or interpret a result. If you use it,
+say so in the AI-use statement, name the tool and say what it did. The scaffold
+leaves that statement as a TODO instead of filling it in.
+
 ## Status
 
 What works today:
