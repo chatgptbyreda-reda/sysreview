@@ -1,5 +1,6 @@
 """Tests for the Knapp-Hartung adjustment, Egger's test and the funnel plot."""
 
+import re
 import unittest
 
 from sysreview import meta, stats
@@ -87,6 +88,14 @@ class FunnelPlotTest(unittest.TestCase):
     def test_empty_result_plots_nothing(self):
         svg = meta.funnel_svg({"studies": [], "measure": "OR"})
         self.assertIn("nothing to plot", svg)
+
+    def test_two_studies_at_the_same_spot_do_not_share_a_label_position(self):
+        result = meta.pool(rows(("A", 0.8, 0.5, 1.2), ("B", 0.8, 0.5, 1.2),
+                                ("C", 1.0, 0.6, 1.6)), "OR")
+        svg = meta.funnel_svg(result)
+        ys = re.findall(r'<text x="[0-9.]+" y="([0-9.]+)" fill="#333" font-size="11">', svg)
+        self.assertEqual(len(ys), 3)
+        self.assertEqual(len(set(ys)), 3)
 
     def test_labels_are_escaped(self):
         result = meta.pool(rows(("A & B", 0.8, 0.5, 1.2), ("C <x>", 1.1, 0.9, 1.4)), "OR")
